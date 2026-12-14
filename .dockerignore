@@ -1,0 +1,6 @@
+.git
+__pycache__
+*.egg-info
+.pytest_cache
+cleaned
+data/*.csv

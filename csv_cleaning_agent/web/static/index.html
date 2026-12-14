@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CSV cleaning agent</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">csv-cleaning-agent</a>
+    <nav aria-label="Mode">
+      <button class="mode is-current" data-mode="clean" aria-pressed="true">Clean a file</button>
+      <button class="mode" data-mode="apply" aria-pressed="false">Apply a saved recipe</button>
+      <a class="mode" href="/docs">API</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="token-box" class="token" hidden>
+      <label for="token">Access token</label>
+      <input id="token" type="password" autocomplete="off" placeholder="Ask whoever runs this server">
+    </section>
+
+    <!-- ============ CLEAN ============ -->
+    <div id="mode-clean">
+      <section class="intro">
+        <h1>Clean up a messy spreadsheet</h1>
+        <p class="lede">Upload a CSV or Excel file. You'll see every change before you download it, and
+          you get a recipe that cleans next month's file the same way.</p>
+        <ul class="proof-strip" aria-label="Examples of changes">
+          <li><del>Madras</del><ins>Chennai</ins></li>
+          <li><del>₹1,200.50</del><ins>1200.5</ins></li>
+          <li><del>05/02/2025</del><ins>2025-02-05</ins></li>
+          <li><del>098765-43210</del><ins>+919876543210</ins></li>
+          <li><del>N/A</del><ins class="blank">blank</ins></li>
+        </ul>
+      </section>
+
+      <ol class="stepper" aria-label="Progress">
+        <li data-step="upload" class="is-current">Upload</li>
+        <li data-step="review">Review</li>
+        <li data-step="download">Download</li>
+      </ol>
+
+      <section id="panel-upload" class="panel">
+        <form id="upload-form" class="upload-grid">
+          <div class="drop" id="drop">
+            <input id="file" name="file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls" class="visually-hidden">
+            <label for="file" class="drop-label">
+              <span class="drop-title">Drop a file here or choose one</span>
+              <span class="drop-hint">CSV, TSV or Excel. Any encoding, comma or semicolon, title rows above the header are fine.</span>
+            </label>
+            <p id="chosen" class="chosen" aria-live="polite"></p>
+            <div class="drop-actions">
+              <button type="submit" id="start" class="primary" disabled>Clean this file</button>
+              <button type="button" id="sample" class="quiet">Try with sample data</button>
+            </div>
+          </div>
+
+          <fieldset class="settings">
+            <legend>Settings</legend>
+            <div class="field">
+              <span class="field-label" id="planner-label">Who plans the cleaning</span>
+              <label class="choice"><input type="radio" name="planner" value="rules" checked> Built-in rules <small>free, nothing leaves this server</small></label>
+              <label class="choice"><input type="radio" name="planner" value="llm"> An AI model <small>knows Madras is Chennai; sees column summaries, never rows</small></label>
+            </div>
+            <div class="field" id="model-field" hidden>
+              <label for="model" class="field-label">Model</label>
+              <input id="model" name="model" value="openai:gpt-4.1-mini" spellcheck="false">
+              <small id="providers"></small>
+            </div>
+            <div class="field">
+              <label for="region" class="field-label">Country for phone numbers</label>
+              <input id="region" name="region" placeholder="e.g. IN, US, GB" maxlength="2" spellcheck="false">
+              <small>Used for numbers written without +country code. Leave empty to keep phones as they are.</small>
+            </div>
+            <div class="field">
+              <label class="choice"><input type="checkbox" id="private" checked> Private mode <small>names, phones, emails and IDs are never shown to the planner</small></label>
+            </div>
+            <div class="field">
+              <label for="hide" class="field-label">Also keep these columns private</label>
+              <input id="hide" name="hide" placeholder="salary, notes" spellcheck="false">
+            </div>
+            <div class="field">
+              <label class="choice"><input type="checkbox" id="auto"> Skip review <small>accept every change without asking</small></label>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+
+      <section id="panel-progress" class="panel" hidden>
+        <p class="working" aria-live="polite"><span class="bar" aria-hidden="true"></span><span id="progress-text">Reading the file…</span></p>
+      </section>
+
+      <section id="panel-review" class="panel" hidden>
+        <h2>Check these changes</h2>
+        <p class="lede">These steps change what values mean, so they wait for you. Untick anything that's wrong.
+          Small fixes like capitalisation and spacing are already applied.</p>
+        <form id="review-form">
+          <div id="review-items"></div>
+          <div class="actions">
+            <button type="submit" class="primary">Continue cleaning</button>
+            <button type="button" id="reject-all" class="quiet">Skip all of these</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="panel-results" class="panel" hidden></section>
+    </div>
+
+    <!-- ============ APPLY ============ -->
+    <div id="mode-apply" hidden>
+      <section class="intro">
+        <h1>Clean a new file with a saved recipe</h1>
+        <p class="lede">Use the recipe from an earlier run. No AI involved: the same recipe gives the same result every time.
+          If the new file is missing columns the recipe needs, you'll be told which.</p>
+      </section>
+      <section class="panel">
+        <form id="apply-form" class="apply-form">
+          <div class="field">
+            <label for="apply-recipe" class="field-label">Recipe (.yaml)</label>
+            <input id="apply-recipe" type="file" accept=".yaml,.yml" required>
+          </div>
+          <div class="field">
+            <label for="apply-file" class="field-label">File to clean</label>
+            <input id="apply-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls" required>
+          </div>
+          <label class="choice"><input type="checkbox" id="apply-missing"> Skip steps for columns this file doesn't have</label>
+          <div class="actions"><button type="submit" class="primary">Apply recipe</button></div>
+        </form>
+      </section>
+      <section id="apply-results" class="panel" hidden></section>
+    </div>
+
+    <div id="error" class="error" role="alert" hidden></div>
+  </main>
+
+  <footer class="foot">
+    <p id="foot-text">Files stay on this server and are deleted automatically.</p>
+    <p><a href="/docs">API documentation</a> for using this from scripts.</p>
+  </footer>
+
+  <template id="results-template">
+    <p class="summary"></p>
+    <div class="downloads">
+      <a class="primary button" data-file="cleaned_csv">Download cleaned CSV</a>
+      <span class="more-downloads">
+        <a data-file="cleaned_xlsx">Excel</a>
+        <a data-file="recipe">Recipe</a>
+        <a data-file="report">Report</a>
+        <a data-file="script">Python script</a>
+        <a data-file="issues">Values not converted</a>
+        <a data-file="rejected">Rows removed</a>
+      </span>
+    </div>
+    <div class="notes"></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="changes" aria-selected="true">Changes</button>
+      <button role="tab" data-tab="checks" aria-selected="false">Checks</button>
+      <button role="tab" data-tab="steps" aria-selected="false">Steps</button>
+      <button role="tab" data-tab="issues" aria-selected="false">Not converted</button>
+      <button role="tab" data-tab="rejected" aria-selected="false">Removed rows</button>
+      <button role="tab" data-tab="recipe" aria-selected="false">Recipe</button>
+    </div>
+    <div class="tab-panels">
+      <div data-panel="changes" role="tabpanel"></div>
+      <div data-panel="checks" role="tabpanel" hidden></div>
+      <div data-panel="steps" role="tabpanel" hidden></div>
+      <div data-panel="issues" role="tabpanel" hidden></div>
+      <div data-panel="rejected" role="tabpanel" hidden></div>
+      <div data-panel="recipe" role="tabpanel" hidden></div>
+    </div>
+    <p class="again"><button type="button" class="quiet start-over">Clean another file</button></p>
+  </template>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
